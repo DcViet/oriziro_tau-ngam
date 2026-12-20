@@ -1,0 +1,192 @@
+extends Control
+## Hub chung: mặt cắt tàu Nautilus. Từ đây chọn chương, nâng cấp, xem bộ sưu tập, rồi xuống biển.
+## Hình nền là hình tạm vẽ bằng khối màu; họa sĩ thay bằng res://art/hub_nautilus.png (540x960).
+
+const W := 540.0
+const ROOMS := [
+	{"id": "map", "text": "Bản đồ biển", "color": "2f6f8f", "rect": Rect2(50, 215, 215, 170)},
+	{"id": "shop", "text": "Xưởng máy", "color": "8f6a2f", "rect": Rect2(275, 215, 215, 170)},
+	{"id": "lib", "text": "Thư viện\ncủa Conseil", "color": "5c4a8f", "rect": Rect2(50, 395, 215, 170)},
+	{"id": "nemo", "text": "Phòng\nthuyền trưởng", "color": "8f3f4a", "rect": Rect2(275, 395, 215, 170)},
+]
+
+var selected := 0
+var status: Label
+var go_btn: Button
+var go_sub: Label
+var overlay: Control
+var panel_title: Label
+var panel_body: VBoxContainer
+var panel_kind := ""
+
+
+func _ready() -> void:
+	Progress.ensure_loaded()
+	selected = 0
+	status = _label(Rect2(0, 14, W, 40), 24, HORIZONTAL_ALIGNMENT_CENTER)
+	_label(Rect2(0, 60, W, 60), 44, HORIZONTAL_ALIGNMENT_CENTER).text = "Nautilus"
+	_label(Rect2(30, 118, W - 60, 60), 17, HORIZONTAL_ALIGNMENT_CENTER).text = "\"Biển là tất cả. Biển là cõi sống siêu nhiên.\" (thuyền trưởng Nemo)"
+	for r in ROOMS:
+		var b := _button(r.text, r.rect, 24, Color(r.color))
+		b.pressed.connect(_open_panel.bind(r.id))
+	go_btn = _button("Xuống biển", Rect2(40, 690, W - 80, 90), 34, Color("e0a100"))
+	go_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/dive.tscn"))
+	go_sub = _label(Rect2(0, 790, W, 40), 20, HORIZONTAL_ALIGNMENT_CENTER)
+	_build_overlay()
+	_refresh()
+
+
+func _draw() -> void:
+	var bg := Art.tex("hub_nautilus")
+	if bg:
+		draw_texture_rect(bg, Rect2(0, 0, W, 960), false)
+		return
+	var strips := 48
+	for k in range(strips):
+		draw_rect(Rect2(0, k * 20.0, W, 21.0), Color("27c5e8").lerp(Color("041a33"), float(k) / strips))
+	var hull := StyleBoxFlat.new()
+	hull.bg_color = Color("1d2b3a")
+	hull.set_corner_radius_all(110)
+	hull.border_color = Color("6d7f91")
+	hull.set_border_width_all(8)
+	draw_style_box(hull, Rect2(16, 185, W - 32, 396))
+	draw_rect(Rect2(0, 870, W, 90), Color("0b2a3f"))
+
+
+func _refresh() -> void:
+	status.text = "Cá %d     Ốc vít %d     Sâu nhất %d m" % [Progress.fish, Progress.scrap, Progress.best_depth]
+	var c: Dictionary = Chapters.LIST[selected]
+	go_sub.text = "Chương %d: %s" % [selected + 1, c.name]
+
+
+func _label(rect: Rect2, size: int, align: HorizontalAlignment) -> Label:
+	var l := Label.new()
+	l.position = rect.position
+	l.size = rect.size
+	l.horizontal_alignment = align
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", size)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	return l
+
+
+func _button(text: String, rect: Rect2, size: int, color: Color) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.position = rect.position
+	b.size = rect.size
+	b.add_theme_font_size_override("font_size", size)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = color.lightened(0.15) if st == "hover" else (color.darkened(0.2) if st != "normal" else color)
+		sb.set_corner_radius_all(18)
+		sb.set_border_width_all(3)
+		sb.border_color = Color(1, 1, 1, 0.35)
+		b.add_theme_stylebox_override(st, sb)
+	add_child(b)
+	return b
+
+
+# ---------- Bảng phủ ----------
+
+func _build_overlay() -> void:
+	overlay = Control.new()
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.visible = false
+	add_child(overlay)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(dim)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(30, 100)
+	panel.size = Vector2(W - 60, 760)
+	overlay.add_child(panel)
+	var margin := MarginContainer.new()
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 16)
+	panel.add_child(margin)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	margin.add_child(col)
+	panel_title = Label.new()
+	panel_title.add_theme_font_size_override("font_size", 32)
+	panel_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(panel_title)
+	panel_body = VBoxContainer.new()
+	panel_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	panel_body.add_theme_constant_override("separation", 10)
+	col.add_child(panel_body)
+	var close := Button.new()
+	close.text = "Đóng"
+	close.custom_minimum_size = Vector2(0, 56)
+	close.add_theme_font_size_override("font_size", 24)
+	close.pressed.connect(func() -> void:
+		overlay.visible = false
+		_refresh())
+	col.add_child(close)
+
+
+func _open_panel(kind: String) -> void:
+	panel_kind = kind
+	overlay.visible = true
+	for ch in panel_body.get_children():
+		ch.queue_free()
+	match kind:
+		"map":
+			panel_title.text = "Bản đồ biển"
+			for i in range(Chapters.LIST.size()):
+				var c: Dictionary = Chapters.LIST[i]
+				var b := Button.new()
+				b.text = "%d. %s%s" % [i + 1, c.name, "" if c.playable else "  (sắp có)"]
+				b.disabled = not c.playable
+				b.custom_minimum_size = Vector2(0, 52)
+				b.add_theme_font_size_override("font_size", 22)
+				if i == selected:
+					b.text = "▶ " + b.text
+				b.pressed.connect(func() -> void:
+					selected = i
+					overlay.visible = false
+					_refresh())
+				panel_body.add_child(b)
+		"shop":
+			panel_title.text = "Xưởng máy"
+			panel_body.add_child(_text("Ốc vít: %d" % Progress.scrap, 24))
+			for key in Progress.UPGRADES:
+				var u: Dictionary = Progress.UPGRADES[key]
+				panel_body.add_child(_text("%s  (cấp %d/%d)\n%s" % [u.name, Progress.level(key), Progress.MAX_LEVEL, u.desc], 22))
+				var cost := Progress.cost(key)
+				var b := Button.new()
+				b.custom_minimum_size = Vector2(0, 52)
+				b.add_theme_font_size_override("font_size", 22)
+				if cost < 0:
+					b.text = "Tối đa"
+					b.disabled = true
+				else:
+					b.text = "Nâng cấp: %d ốc vít" % cost
+					b.disabled = Progress.scrap < cost
+					b.pressed.connect(func() -> void:
+						Progress.buy(key)
+						_open_panel("shop"))
+				panel_body.add_child(b)
+		"lib":
+			panel_title.text = "Thư viện của Conseil"
+			panel_body.add_child(_text("Các loài đã bắt mang lên tàu an toàn:", 20))
+			for type in DiveSim.FISH_TYPES:
+				var n := int(Progress.species.get(type, 0))
+				var name: String = DiveSim.FISH_TYPES[type].label if n > 0 else "???"
+				panel_body.add_child(_text("%s: %d" % [name, n], 24))
+		"nemo":
+			var c: Dictionary = Chapters.LIST[selected]
+			panel_title.text = "Thuyền trưởng Nemo"
+			panel_body.add_child(_text("Chương %d: %s" % [selected + 1, c.name], 26))
+			panel_body.add_child(_text(c.brief, 22))
+
+
+func _text(s: String, size: int) -> Label:
+	var l := Label.new()
+	l.text = s
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", size)
+	return l

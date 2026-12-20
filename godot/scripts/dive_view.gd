@@ -14,7 +14,7 @@ const BOLT_SPEED := 720.0
 const GAUGE_TOP := 150.0
 const GAUGE_LEN := 640.0
 
-var sim := DiveSim.new()
+var sim: DiveSim
 var rng := RandomNumberGenerator.new()
 
 var bg: Node2D
@@ -43,6 +43,8 @@ var end_stats: Label
 
 
 func _ready() -> void:
+	Progress.ensure_loaded()
+	sim = DiveSim.new(Progress.o2_max())
 	rng.randomize()
 	_build_world()
 	_build_hud()
@@ -196,6 +198,12 @@ func _build_hud() -> void:
 	again.add_theme_font_size_override("font_size", 26)
 	again.pressed.connect(func() -> void: get_tree().reload_current_scene())
 	col.add_child(again)
+	var home := Button.new()
+	home.text = "Về tàu Nautilus"
+	home.custom_minimum_size = Vector2(200.0, 64.0)
+	home.add_theme_font_size_override("font_size", 26)
+	home.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/hub.tscn"))
+	col.add_child(home)
 
 
 func _hud_row(parent: Control, icon: String) -> Label:
@@ -295,7 +303,7 @@ func _input_dir() -> Vector2:
 
 
 func _move_diver(dt: float) -> void:
-	vel = vel.move_toward(_input_dir() * SWIM_SPEED, 900.0 * dt)
+	vel = vel.move_toward(_input_dir() * SWIM_SPEED * Progress.swim_mult(), 900.0 * dt)
 	var p := diver.position + vel * dt
 	p.x = clampf(p.x, WALL + 18.0, W - WALL - 18.0)
 	p.y = clampf(p.y, 4.0, SEABED_Y - 30.0)
@@ -345,7 +353,7 @@ func _auto_fire(dt: float) -> void:
 			best = k
 	if best < 0:
 		return
-	fire_cd = FIRE_COOLDOWN
+	fire_cd = FIRE_COOLDOWN * Progress.fire_cd_mult()
 	var dir: Vector2 = (fish[best].node.position - diver.position).normalized()
 	var n := Sprite2D.new()
 	n.texture = Art.tex("harpoon")
@@ -379,6 +387,7 @@ func _update_bolts(dt: float) -> void:
 func _refresh_hud() -> void:
 	lbl_fish.text = str(sim.fish)
 	lbl_scrap.text = str(sim.scrap)
+	bar_o2.max_value = sim.o2_max
 	bar_o2.value = sim.o2
 	bar_hp.value = sim.hp
 	gauge.queue_redraw()
@@ -386,6 +395,7 @@ func _refresh_hud() -> void:
 
 func _end_run() -> void:
 	over = true
+	Progress.bank(sim)
 	if sim.state == DiveSim.State.SURFACED:
 		end_title.text = "Lên thuyền an toàn!"
 	else:

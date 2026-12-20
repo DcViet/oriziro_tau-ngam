@@ -30,3 +30,12 @@ Mỗi màn là một chuyến lặn từ Nautilus xuống đáy biển: bơi, b�
 ## Kỹ thuật & hình
 - Godot 4.7, 2D dọc 540x960. Luật nằm trong `godot/scripts/dive_sim.gd`.
 - Hình do họa sĩ cấp; hiện dùng hình tạm `godot/art/tam/`, thay bằng PNG cùng tên trong `godot/art/`.
+
+## Hub chung: tàu Nautilus
+Màn chính của game. Mọi chương đều xuất phát và quay về đây.
+- **Bản đồ biển**: chọn chương (danh sách trong `chapters.gd`; chương chưa làm hiện "sắp có").
+- **Xưởng máy**: nâng cấp bằng ốc vít: bình O2 (+20 O2), vây bơi (+8% tốc độ), súng lao (bắn nhanh hơn 10%), mỗi loại tối đa cấp 5.
+- **Thư viện của Conseil**: loài đã bắt mang lên tàu an toàn (loài chưa gặp hiện "???").
+- **Phòng thuyền trưởng**: lời giao nhiệm vụ của chương đang chọn.
+- **Xuống biển**: vào màn lặn của chương đang chọn.
+Nền hub hiện là khối màu tạm; họa sĩ thay bằng `godot/art/hub_nautilus.png`. Nút phòng có thể dời theo tranh sau khi có hình.
