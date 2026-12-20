@@ -1,6 +1,6 @@
 # Tàu Ngầm
 
-Game lặn săn cá của **Oriziro Studio** ([orizirostudio.com](https://orizirostudio.com)).
+Game lặn săn cá của **Oriziro Studio** ([orizirostudio.com](https://orizirostudio.com)), cốt truyện theo "Hai vạn dặm dưới đáy biển" (xem [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md)).
 
 Godot 4.7, GDScript, GL Compatibility, **2D màn hình dọc 540x960**.
 
