@@ -26,6 +26,11 @@ func _init() -> void:
 	_seaweed()
 	_coral()
 	_bubble()
+	_sub_top()
+	_buoy()
+	_crate()
+	_port()
+	_boat()
 	_rock()
 	print("Đã sinh hình tạm vào ", OUT)
 	quit()
@@ -321,3 +326,76 @@ func _rock() -> void:
 				_rect(img, x * 2, (y + 24) * 2, 60 * 2, 4 * 2, base.darkened(0.18))
 	img.resize(n, n, Image.INTERPOLATE_LANCZOS)
 	img.save_png(OUT + "rock.png")
+
+
+# ---------- biển mở, nhìn từ trên xuống ----------
+
+func _sub_top() -> void:
+	# Tàu Nautilus nhìn từ trên, mũi hướng sang phải.
+	var iron := Color("3e4b59")
+	var brass := Color("c8913a")
+	_render("sub_top", 116, 52, [
+		T(Vector2(4, 12), Vector2(4, 40), Vector2(22, 26), brass),
+		E(60, 26, 50, 17, iron),
+		E(60, 26, 40, 9, Color("56677a"), false),
+		E(52, 26, 11, 9, brass),
+		E(52, 26, 6.5, 5.5, Color("ffe6a3"), false),
+		E(84, 26, 4, 4, brass),
+		R(26, 24.5, 14, 3, brass, false),
+		T(Vector2(104, 20), Vector2(104, 32), Vector2(113, 26), brass),
+	])
+
+
+func _buoy() -> void:
+	_render("buoy", 32, 32, [
+		E(16, 16, 12, 12, Color("e23b3b")),
+		E(16, 16, 8, 8, Color("ffffff"), false),
+		E(16, 16, 4.5, 4.5, Color("e23b3b"), false),
+		E(12, 11, 2.2, 1.6, Color("ffd0d0"), false),
+	])
+
+
+func _crate() -> void:
+	var wood := Color("b07a3c")
+	var dark := Color("7a5222")
+	_render("crate", 40, 40, [
+		R(5, 5, 30, 30, wood),
+		R(5, 5, 30, 4, dark, false),
+		R(5, 31, 30, 4, dark, false),
+		R(5, 5, 4, 30, dark, false),
+		R(31, 5, 4, 30, dark, false),
+		T(Vector2(9, 9), Vector2(13, 9), Vector2(31, 31), dark, false),
+		T(Vector2(9, 9), Vector2(31, 27), Vector2(31, 31), dark, false),
+	])
+
+
+func _port() -> void:
+	# Bến cảng nhìn từ trên: cầu gỗ chữ T, chòi mái đỏ, cọc neo.
+	var plank := Color("b98a4e")
+	var dark := Color("7a5222")
+	var sh := [R(20, 96, 180, 40, plank), R(92, 20, 36, 80, plank)]
+	for k in range(9):
+		sh.append(R(20.0 + k * 20.0, 96, 2, 40, dark, false))
+	for k in range(4):
+		sh.append(R(92, 20.0 + k * 20.0, 36, 2, dark, false))
+	sh.append(R(132, 100, 58, 32, Color("c9453a")))
+	sh.append(R(132, 114, 58, 3, Color("8a2a22"), false))
+	for p: Vector2 in [Vector2(22, 98), Vector2(198, 98), Vector2(94, 22), Vector2(126, 22)]:
+		sh.append(E(p.x, p.y, 5, 5, dark))
+	sh.append(E(50, 116, 9, 9, Color("d09a3f")))
+	sh.append(E(50, 116, 5, 5, Color("7a5222"), false))
+	_render("port", 220, 150, sh)
+
+
+func _boat() -> void:
+	# Thuyền con của người nhờ việc, nhìn từ trên.
+	var hull := Color("d8c7a0")
+	_render("boat", 84, 48, [
+		T(Vector2(60, 8), Vector2(60, 40), Vector2(80, 24), hull),
+		R(10, 8, 52, 32, hull),
+		R(14, 12, 46, 24, Color("8a6a3a"), false),
+		R(30, 12, 4, 24, hull, false),
+		E(46, 24, 8, 8, Color("3f7fbf")),
+		E(46, 24, 4.5, 4.5, Color("f0c9a0"), false),
+		R(2, 22, 12, 4, Color("7a5222")),
+	])
