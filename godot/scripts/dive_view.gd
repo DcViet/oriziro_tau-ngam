@@ -22,6 +22,11 @@ var diver: Sprite2D
 var cam: Camera2D
 var fish_layer: Node2D
 var bolt_layer: Node2D
+var decor_layer: Node2D
+var bubble_layer: Node2D
+var ledges: Array[Rect2] = []
+var bubbles: Array[Dictionary] = []  # {node, life}
+var bubble_cd := 0.0
 
 var fish: Array[Dictionary] = []  # {node, type, hp, dir, radius, phase}
 var bolts: Array[Dictionary] = []  # {node, dir, life}
@@ -52,6 +57,7 @@ func _ready() -> void:
 
 
 func _build_world() -> void:
+	_make_ledges()
 	bg = Node2D.new()
 	bg.draw.connect(_draw_world)
 	add_child(bg)
@@ -60,10 +66,16 @@ func _build_world() -> void:
 	bolt_layer = Node2D.new()
 	add_child(bolt_layer)
 
-	var boat := Sprite2D.new()
-	boat.texture = Art.tex("boat")
-	boat.position = Vector2(W / 2.0, -26.0)
-	add_child(boat)
+	decor_layer = Node2D.new()
+	add_child(decor_layer)
+	_spawn_decor()
+	bubble_layer = Node2D.new()
+	add_child(bubble_layer)
+
+	var ship := Sprite2D.new()
+	ship.texture = Art.tex("nautilus")
+	ship.position = Vector2(W / 2.0, -30.0)
+	add_child(ship)
 
 	diver = Sprite2D.new()
 	diver.texture = Art.tex("diver")
@@ -95,19 +107,16 @@ func _draw_world() -> void:
 	_rock_rect(rock, Rect2(0.0, 0.0, WALL, SEABED_Y + 300.0), 0.0)
 	_rock_rect(rock, Rect2(W - WALL, 0.0, WALL, SEABED_Y + 300.0), 0.0)
 	_rock_rect(rock, Rect2(0.0, SEABED_Y, W, 300.0), 0.0)
-	var r := RandomNumberGenerator.new()
-	r.seed = 7
-	for k in range(46):
-		var y := 160.0 + k * (SEABED_Y - 260.0) / 46.0
-		var w := r.randf_range(70.0, 170.0)
-		var left := r.randf() < 0.5
-		var x := 0.0 if left else W - w
-		_rock_rect(rock, Rect2(x, y, w, r.randf_range(34.0, 60.0)), y / PX)
+	for rect in ledges:
+		_rock_rect(rock, rect, 0.0)
+	for k in range(5):
+		var x := 90.0 + k * 90.0
+		bg.draw_colored_polygon(PackedVector2Array([Vector2(x, 0.0), Vector2(x + 46.0, 0.0), Vector2(x - 60.0, 620.0), Vector2(x - 150.0, 620.0)]), Color(1, 1, 1, 0.07))
 
 
 func _rock_rect(tex: Texture2D, rect: Rect2, _m: float) -> void:
 	if tex:
-		bg.draw_texture_rect(tex, rect, true, Color(0.75, 0.85, 0.9))
+		bg.draw_texture_rect(tex, rect, true)
 	else:
 		bg.draw_rect(rect, Color("5c7366"))
 
@@ -135,8 +144,13 @@ func _spawn_fish() -> void:
 # ---------- HUD ----------
 
 func _build_hud() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
+	var canvas := CanvasLayer.new()
+	add_child(canvas)
+	var layer := Control.new()
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.theme = UiTheme.make()
+	canvas.add_child(layer)
 
 	var top := PanelContainer.new()
 	top.position = Vector2(14.0, 14.0)
@@ -250,9 +264,9 @@ func _draw_gauge() -> void:
 	var x := 36.0
 	var font := ThemeDB.fallback_font
 	gauge.draw_line(Vector2(x, GAUGE_TOP), Vector2(x, GAUGE_TOP + GAUGE_LEN), Color(1, 1, 1, 0.85), 3.0)
-	var boat := Art.tex("boat")
-	if boat:
-		gauge.draw_texture_rect(boat, Rect2(x - 22.0, GAUGE_TOP - 38.0, 44.0, 20.0), false)
+	var ship := Art.tex("nautilus")
+	if ship:
+		gauge.draw_texture_rect(ship, Rect2(x - 26.0, GAUGE_TOP - 40.0, 56.0, 20.0), false)
 	for type in DiveSim.FISH_TYPES:
 		var m: float = DiveSim.FISH_TYPES[type].min_m
 		var y := _gauge_y(m)
@@ -279,6 +293,7 @@ func _process(dt: float) -> void:
 	_update_fish(dt)
 	_auto_fire(dt)
 	_update_bolts(dt)
+	_update_bubbles(dt)
 	sim.update(dt, diver.position.y / PX)
 	cam.position = Vector2(W / 2.0, diver.position.y)
 	_refresh_hud()
@@ -402,3 +417,58 @@ func _end_run() -> void:
 		end_title.text = "Kiệt sức! Mất một nửa thu hoạch"
 	end_stats.text = "Sâu nhất: %d m\nCá: %d    Ốc vít: %d" % [int(sim.max_depth_m), sim.banked_fish(), sim.banked_scrap()]
 	end_box.visible = true
+
+
+# ---------- Trang trí ----------
+
+func _make_ledges() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	for k in range(46):
+		var y := 160.0 + k * (SEABED_Y - 260.0) / 46.0
+		var w := r.randf_range(70.0, 170.0)
+		var x := 0.0 if r.randf() < 0.5 else W - w
+		ledges.append(Rect2(x, y, w, r.randf_range(34.0, 60.0)))
+
+
+func _spawn_decor() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 21
+	var spots: Array[Vector2] = []
+	for rect in ledges:
+		var inner_x := rect.position.x + rect.size.x - 26.0 if rect.position.x <= 0.0 else rect.position.x + 26.0
+		spots.append(Vector2(inner_x, rect.position.y))
+	for k in range(9):
+		spots.append(Vector2(WALL + 30.0 + k * 48.0, SEABED_Y))
+	for p in spots:
+		var name := "seaweed" if r.randf() < 0.6 else "coral"
+		var tex := Art.tex(name)
+		if tex == null:
+			continue
+		var s := Sprite2D.new()
+		s.texture = tex
+		s.offset = Vector2(0.0, -tex.get_height() / 2.0)
+		s.position = p + Vector2(0.0, 3.0)
+		s.flip_h = r.randf() < 0.5
+		decor_layer.add_child(s)
+
+
+func _update_bubbles(dt: float) -> void:
+	bubble_cd -= dt
+	if bubble_cd <= 0.0:
+		bubble_cd = 0.4
+		var tex := Art.tex("bubble")
+		if tex:
+			var n := Sprite2D.new()
+			n.texture = tex
+			n.position = diver.position + Vector2(rng.randf_range(-8.0, 8.0), -16.0)
+			n.scale = Vector2.ONE * rng.randf_range(0.6, 1.2)
+			bubble_layer.add_child(n)
+			bubbles.append({"node": n, "life": 1.6})
+	for b in bubbles.duplicate():
+		b.life -= dt
+		b.node.position += Vector2(sin(t * 5.0 + b.node.position.y) * 12.0, -70.0) * dt
+		b.node.modulate.a = clampf(b.life, 0.0, 1.0)
+		if b.life <= 0.0:
+			b.node.queue_free()
+			bubbles.erase(b)

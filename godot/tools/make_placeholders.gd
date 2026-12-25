@@ -1,8 +1,15 @@
 extends SceneTree
-## Sinh hình tạm vào res://art/tam/ (họa sĩ thay bằng file cùng tên trong res://art/).
+## Sinh bộ hình tạm (hình gốc của dự án) vào res://art/tam/.
+## Họa sĩ thay bằng file cùng tên trong res://art/.
 ## Chạy: godot --headless --path godot --script res://tools/make_placeholders.gd
+##
+## Mỗi hình là một danh sách khối (elip, tam giác, chữ nhật). Vẽ ở độ phân giải gấp S lần rồi thu nhỏ
+## cho mịn; khối có viền được tô một lớp viền tối trước, rồi mới tô màu.
 
 const OUT := "res://art/tam/"
+const S := 4
+const OUTLINE := Color("1a2230")
+const OL := 1.6  # bề dày viền theo điểm ảnh của hình cuối
 
 
 func _init() -> void:
@@ -13,22 +20,53 @@ func _init() -> void:
 	_sua()
 	_shark()
 	_diver()
+	_nautilus()
 	_bolt()
 	_harpoon()
-	_boat()
+	_seaweed()
+	_coral()
+	_bubble()
 	_rock()
 	print("Đã sinh hình tạm vào ", OUT)
 	quit()
 
 
-func _img(w: int, h: int) -> Image:
-	var i := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	i.fill(Color(0, 0, 0, 0))
-	return i
+# ---------- khối ----------
+
+func E(cx: float, cy: float, rx: float, ry: float, c: Color, ol := true) -> Dictionary:
+	return {"k": "e", "cx": cx, "cy": cy, "rx": rx, "ry": ry, "c": c, "ol": ol}
 
 
-func _save(i: Image, name: String) -> void:
-	i.save_png(OUT + name + ".png")
+func T(a: Vector2, b: Vector2, c: Vector2, col: Color, ol := true) -> Dictionary:
+	return {"k": "t", "a": a, "b": b, "p": c, "c": col, "ol": ol}
+
+
+func R(x: float, y: float, w: float, h: float, c: Color, ol := true) -> Dictionary:
+	return {"k": "r", "x": x, "y": y, "w": w, "h": h, "c": c, "ol": ol}
+
+
+func _render(name: String, w: int, h: int, shapes: Array) -> void:
+	var img := Image.create(w * S, h * S, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	for pass_i in range(2):
+		for s in shapes:
+			if pass_i == 0 and not s.ol:
+				continue
+			var grow := OL if pass_i == 0 else 0.0
+			var col: Color = OUTLINE if pass_i == 0 else s.c
+			match s.k:
+				"e":
+					_ellipse(img, s.cx * S, s.cy * S, (s.rx + grow) * S, (s.ry + grow) * S, col)
+				"r":
+					_rect(img, (s.x - grow) * S, (s.y - grow) * S, (s.w + grow * 2.0) * S, (s.h + grow * 2.0) * S, col)
+				"t":
+					var g: Vector2 = (s.a + s.b + s.p) / 3.0
+					var a: Vector2 = s.a + (s.a - g).normalized() * grow * 1.7
+					var b: Vector2 = s.b + (s.b - g).normalized() * grow * 1.7
+					var p: Vector2 = s.p + (s.p - g).normalized() * grow * 1.7
+					_tri(img, a * S, b * S, p * S, col)
+	img.resize(w, h, Image.INTERPOLATE_LANCZOS)
+	img.save_png(OUT + name + ".png")
 
 
 func _ellipse(i: Image, cx: float, cy: float, rx: float, ry: float, c: Color) -> void:
@@ -40,9 +78,9 @@ func _ellipse(i: Image, cx: float, cy: float, rx: float, ry: float, c: Color) ->
 				i.set_pixel(x, y, c)
 
 
-func _rect(i: Image, x: int, y: int, w: int, h: int, c: Color) -> void:
-	for yy in range(maxi(0, y), mini(i.get_height(), y + h)):
-		for xx in range(maxi(0, x), mini(i.get_width(), x + w)):
+func _rect(i: Image, x: float, y: float, w: float, h: float, c: Color) -> void:
+	for yy in range(maxi(0, int(y)), mini(i.get_height(), int(y + h))):
+		for xx in range(maxi(0, int(x)), mini(i.get_width(), int(x + w))):
 			i.set_pixel(xx, yy, c)
 
 
@@ -67,113 +105,219 @@ func _tri(i: Image, a: Vector2, b: Vector2, c: Vector2, col: Color) -> void:
 				i.set_pixel(x, y, col)
 
 
-# Mọi sprite vẽ quay mặt sang phải.
+func _eye(x: float, y: float, r: float) -> Array:
+	return [E(x, y, r, r, Color.WHITE), E(x + r * 0.3, y, r * 0.5, r * 0.5, Color("10131a"), false),
+		E(x + r * 0.1, y - r * 0.3, r * 0.2, r * 0.2, Color.WHITE, false)]
+
+
+# ---------- sinh vật (quay mặt sang phải) ----------
+
 func _ca_nho() -> void:
-	var i := _img(40, 24)
-	_tri(i, Vector2(2, 3), Vector2(2, 21), Vector2(15, 12), Color("e8743b"))
-	_ellipse(i, 24, 12, 14, 9, Color("f4a259"))
-	_ellipse(i, 31, 10, 2.5, 2.5, Color.WHITE)
-	_ellipse(i, 32, 10, 1.2, 1.2, Color.BLACK)
-	_save(i, "ca_nho")
+	var body := Color("ef8a4c")
+	var fin := Color("c95f2a")
+	var sh := [
+		T(Vector2(4, 5), Vector2(4, 25), Vector2(17, 15), fin),
+		T(Vector2(20, 7), Vector2(32, 7), Vector2(24, 1), fin),
+		E(26, 15, 15, 9.5, body),
+		E(27, 19, 11, 4, Color("fbd7a8"), false),
+		R(21, 7, 2.5, 15, Color("fff3df"), false),
+		R(28, 6.5, 2.5, 16, Color("fff3df"), false),
+		T(Vector2(22, 17), Vector2(29, 17), Vector2(23, 23), fin, false),
+	]
+	sh.append_array(_eye(35, 12.5, 2.8))
+	_render("ca_nho", 44, 30, sh)
 
 
 func _ca_vang() -> void:
-	var i := _img(56, 32)
-	_tri(i, Vector2(2, 3), Vector2(2, 29), Vector2(20, 16), Color("d98e04"))
-	_tri(i, Vector2(24, 4), Vector2(40, 4), Vector2(32, 12), Color("d98e04"))
-	_ellipse(i, 34, 17, 20, 12, Color("f2c14e"))
-	_ellipse(i, 44, 14, 3, 3, Color.WHITE)
-	_ellipse(i, 45, 14, 1.5, 1.5, Color.BLACK)
-	_save(i, "ca_vang")
+	var body := Color("f6c945")
+	var fin := Color("e09a1a")
+	var sh := [
+		T(Vector2(3, 8), Vector2(3, 34), Vector2(18, 21), fin),
+		T(Vector2(20, 9), Vector2(44, 9), Vector2(30, 0), fin),
+		T(Vector2(22, 33), Vector2(42, 33), Vector2(30, 42), fin),
+		E(34, 21, 19, 14, body),
+		E(35, 26, 14, 6, Color("fde9a0"), false),
+		R(40, 8, 3, 26, Color("2d6f8e"), false),
+		T(Vector2(27, 22), Vector2(36, 22), Vector2(28, 30), fin, false),
+	]
+	sh.append_array(_eye(46, 17, 3.4))
+	_render("ca_vang", 58, 42, sh)
 
 
 func _ca_nhim() -> void:
-	var i := _img(56, 40)
-	for k in range(6):
-		var x := 16.0 + k * 6.0
-		_tri(i, Vector2(x, 10), Vector2(x + 6, 10), Vector2(x + 3, 0), Color("4e6b1f"))
-		_tri(i, Vector2(x, 30), Vector2(x + 6, 30), Vector2(x + 3, 40), Color("4e6b1f"))
-	_tri(i, Vector2(2, 10), Vector2(2, 30), Vector2(16, 20), Color("4e6b1f"))
-	_ellipse(i, 32, 20, 20, 12, Color("7a9e3b"))
-	_ellipse(i, 42, 17, 3, 3, Color.WHITE)
-	_ellipse(i, 43, 17, 1.5, 1.5, Color.BLACK)
-	_save(i, "ca_nhim")
+	var body := Color("8fb04a")
+	var spike := Color("56702a")
+	var sh := []
+	for k in range(12):
+		var a := TAU * k / 12.0
+		var d := Vector2(cos(a), sin(a))
+		var n := Vector2(-d.y, d.x)
+		var c := Vector2(30, 26)
+		sh.append(T(c + d * 15.0 + n * 4.0, c + d * 15.0 - n * 4.0, c + d * 25.0, spike))
+	sh.append(T(Vector2(2, 18), Vector2(2, 34), Vector2(14, 26), spike))
+	sh.append(E(30, 26, 17, 16, body))
+	sh.append(E(31, 32, 12, 7, Color("e9f0c2"), false))
+	for p: Vector2 in [Vector2(22, 18), Vector2(30, 15), Vector2(25, 26)]:
+		sh.append(E(p.x, p.y, 1.6, 1.6, spike, false))
+	sh.append_array(_eye(39, 21, 3.6))
+	sh.append(E(45, 28, 2.2, 1.6, Color("3a2a1a"), false))
+	_render("ca_nhim", 60, 52, sh)
 
 
 func _sua() -> void:
-	var i := _img(48, 56)
+	var dome := Color("d6a8e8")
+	var dark := Color("9a6cc0")
+	var sh := []
 	for k in range(5):
-		_rect(i, 8 + k * 8, 26, 4, 28, Color("a77bc4"))
-	_ellipse(i, 24, 22, 22, 20, Color("c9a0dc"))
-	_rect(i, 0, 22, 48, 8, Color(0, 0, 0, 0))
-	_ellipse(i, 24, 22, 22, 6, Color("c9a0dc"))
-	_ellipse(i, 16, 16, 2.5, 2.5, Color("3a2250"))
-	_ellipse(i, 32, 16, 2.5, 2.5, Color("3a2250"))
-	_save(i, "sua")
+		var x := 9.0 + k * 8.0
+		for seg in range(4):
+			var off := 2.0 if (seg + k) % 2 == 0 else -2.0
+			sh.append(R(x + off, 26.0 + seg * 8.0, 3.0, 9.0, dark))
+	sh.append(E(26, 20, 22, 17, dome))
+	sh.append(R(2, 24, 48, 14, Color(0, 0, 0, 0), false))
+	sh.append(E(26, 23, 22, 5, dark))
+	sh.append(E(20, 12, 8, 4, Color("f3ddfb"), false))
+	sh.append(E(18, 18, 2.4, 2.4, Color("3a2250"), false))
+	sh.append(E(34, 18, 2.4, 2.4, Color("3a2250"), false))
+	_render("sua", 52, 60, sh)
 
 
 func _shark() -> void:
-	var i := _img(160, 64)
-	_tri(i, Vector2(2, 4), Vector2(2, 60), Vector2(36, 32), Color("55657a"))
-	_tri(i, Vector2(70, 18), Vector2(100, 18), Vector2(84, 0), Color("55657a"))
-	_ellipse(i, 94, 34, 62, 22, Color("6b7b8c"))
-	_ellipse(i, 100, 44, 52, 11, Color("e6edf2"))
-	_ellipse(i, 132, 28, 4, 4, Color.WHITE)
-	_ellipse(i, 133, 28, 2, 2, Color.BLACK)
+	var body := Color("6f8196")
+	var dark := Color("4d5d70")
+	var sh := [
+		T(Vector2(4, 4), Vector2(18, 34), Vector2(36, 34), dark),
+		T(Vector2(6, 62), Vector2(18, 34), Vector2(34, 36), dark),
+		T(Vector2(72, 20), Vector2(104, 20), Vector2(82, 0), dark),
+		T(Vector2(84, 50), Vector2(108, 50), Vector2(88, 68), dark),
+		E(96, 36, 64, 21, body),
+		E(102, 45, 54, 10, Color("e8eef3"), false),
+		R(112, 26, 2, 14, dark, false),
+		R(118, 26, 2, 14, dark, false),
+		R(124, 27, 2, 13, dark, false),
+		E(146, 46, 12, 4, Color("7a1d24"), false),
+	]
 	for k in range(5):
-		var x := 126.0 + k * 6.0
-		_tri(i, Vector2(x, 42), Vector2(x + 5, 42), Vector2(x + 2.5, 49), Color.WHITE)
-	_save(i, "shark")
+		var x := 135.0 + k * 4.6
+		sh.append(T(Vector2(x, 43), Vector2(x + 4.2, 43), Vector2(x + 2.1, 48.5), Color.WHITE, false))
+	sh.append_array(_eye(140, 30, 3.6))
+	_render("shark", 164, 70, sh)
 
 
 func _diver() -> void:
-	var i := _img(64, 64)
-	_rect(i, 10, 30, 12, 4, Color("e0a100"))
-	_ellipse(i, 12, 32, 10, 4, Color("e0a100"))
-	_ellipse(i, 30, 32, 18, 9, Color("2f3e5c"))
-	_ellipse(i, 22, 24, 6, 8, Color("8a8f98"))
-	_ellipse(i, 46, 28, 9, 9, Color("f0c9a0"))
-	_ellipse(i, 50, 27, 6, 5, Color("e65c8a"))
-	_ellipse(i, 51, 26, 3, 2, Color("bfeaf5"))
-	_rect(i, 48, 36, 16, 3, Color("c7c7c7"))
-	_save(i, "diver")
+	# Thợ lặn mặc bộ đồ lặn mũ đồng, bơi ngang, mặt sang phải.
+	var suit := Color("c9b48a")
+	var brass := Color("c8913a")
+	var sh := [
+		T(Vector2(2, 28), Vector2(2, 44), Vector2(14, 36), Color("5a4630")),
+		R(10, 32, 16, 8, suit),
+		E(20, 22, 9, 6, Color("7f8a96")),
+		E(32, 36, 17, 10, suit),
+		R(22, 31, 4, 10, Color("7a5a2c"), false),
+		R(38, 40, 16, 5, suit),
+		E(50, 30, 12, 12, brass),
+		E(53, 30, 7, 7, Color("5a3d14"), false),
+		E(53, 30, 5.6, 5.6, Color("9fe0ee"), false),
+		E(51.5, 28, 2, 1.4, Color.WHITE, false),
+		R(52, 40, 18, 3.5, Color("3b4654")),
+		T(Vector2(68, 38), Vector2(68, 45), Vector2(75, 41.5), Color("d8dde2")),
+	]
+	_render("diver", 76, 60, sh)
 
+
+func _nautilus() -> void:
+	# Thân tàu ngầm sắt nổi trên mặt nước, có tháp chỉ huy và cửa sổ tròn.
+	var iron := Color("3e4b59")
+	var brass := Color("c8913a")
+	var sh := [
+		R(98, 6, 38, 30, iron),
+		R(94, 2, 46, 7, brass),
+		R(114, -6, 4, 10, brass),
+		E(120, 56, 112, 26, iron),
+		T(Vector2(2, 34), Vector2(2, 78), Vector2(26, 56), brass),
+		E(120, 46, 100, 8, Color("56677a"), false),
+	]
+	for k in range(5):
+		var x := 60.0 + k * 30.0
+		sh.append(E(x, 58, 7, 7, brass))
+		sh.append(E(x, 58, 4.6, 4.6, Color("ffe6a3"), false))
+	sh.append(E(117, 20, 6, 6, brass))
+	sh.append(E(117, 20, 3.8, 3.8, Color("ffe6a3"), false))
+	_render("nautilus", 240, 86, sh)
+
+
+# ---------- vật phẩm ----------
 
 func _bolt() -> void:
-	var i := _img(24, 24)
-	_ellipse(i, 12, 12, 11, 11, Color("9aa3ad"))
-	_ellipse(i, 12, 12, 5, 5, Color(0, 0, 0, 0))
-	for y in range(7, 17):
-		for x in range(7, 17):
-			if Vector2(x - 11.5, y - 11.5).length() <= 5.0:
-				i.set_pixel(x, y, Color(0, 0, 0, 0))
-	_save(i, "bolt")
+	var brass := Color("d09a3f")
+	var sh := []
+	for k in range(6):
+		var a := TAU * k / 6.0
+		var b := TAU * (k + 1) / 6.0
+		sh.append(T(Vector2(14, 14), Vector2(14, 14) + Vector2(cos(a), sin(a)) * 11.0, Vector2(14, 14) + Vector2(cos(b), sin(b)) * 11.0, brass))
+	sh.append(E(14, 14, 5, 5, Color("5a3d14"), false))
+	sh.append(E(14, 14, 3.4, 3.4, Color("2a1c0a"), false))
+	sh.append(E(10, 8, 3, 1.6, Color("f6dc9a"), false))
+	_render("bolt", 28, 28, sh)
 
 
 func _harpoon() -> void:
-	var i := _img(32, 8)
-	_rect(i, 0, 3, 24, 2, Color("d8d8d8"))
-	_tri(i, Vector2(22, 0), Vector2(22, 8), Vector2(32, 4), Color("f0f0f0"))
-	_save(i, "harpoon")
+	_render("harpoon", 36, 12, [
+		R(2, 5, 24, 2.4, Color("b9c2cb")),
+		T(Vector2(24, 1.5), Vector2(24, 10.5), Vector2(35, 6), Color("e9eef2")),
+		T(Vector2(18, 6), Vector2(24, 2), Vector2(24, 6), Color("e9eef2")),
+	])
 
 
-func _boat() -> void:
-	var i := _img(160, 72)
-	_tri(i, Vector2(0, 40), Vector2(160, 40), Vector2(136, 68), Color("e0a100"))
-	_tri(i, Vector2(0, 40), Vector2(24, 68), Vector2(136, 68), Color("e0a100"))
-	_rect(i, 50, 14, 56, 26, Color("f2c14e"))
-	_rect(i, 60, 20, 14, 12, Color("bfeaf5"))
-	_rect(i, 84, 20, 14, 12, Color("bfeaf5"))
-	_rect(i, 76, 2, 4, 12, Color("c7c7c7"))
-	_save(i, "boat")
+func _seaweed() -> void:
+	var sh := []
+	for blade in range(3):
+		var bx := 8.0 + blade * 9.0
+		var col := Color("2f9a6a") if blade != 1 else Color("44b37f")
+		for seg in range(7):
+			var off := sin(seg * 0.9 + blade) * 3.0
+			sh.append(E(bx + off, 82.0 - seg * 11.0 - blade * 4.0, 4.2, 7.5, col))
+	_render("seaweed", 36, 90, sh)
 
+
+func _coral() -> void:
+	var c := Color("f0707f")
+	var sh := [R(26, 26, 8, 22, c), R(12, 16, 7, 20, c), R(42, 12, 7, 24, c), R(12, 30, 40, 7, c)]
+	for p: Vector2 in [Vector2(30, 24), Vector2(15.5, 14), Vector2(45.5, 10), Vector2(22, 8), Vector2(37, 18)]:
+		sh.append(E(p.x, p.y, 5.5, 5.5, c))
+	sh.append(R(21, 10, 3, 22, c))
+	sh.append(E(29, 22, 2, 2, Color("ffc0c8"), false))
+	sh.append(E(44.5, 9, 2, 2, Color("ffc0c8"), false))
+	_render("coral", 60, 50, sh)
+
+
+func _bubble() -> void:
+	_render("bubble", 14, 14, [
+		E(7, 7, 5.6, 5.6, Color(0.85, 0.97, 1.0, 0.9), false),
+		E(7, 7, 4.2, 4.2, Color(0.55, 0.85, 0.95, 0.35), false),
+		E(5.4, 5.2, 1.4, 1.4, Color.WHITE, false),
+	])
+
+
+# ---------- đá lát lặp ----------
 
 func _rock() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var i := _img(128, 128)
-	for cy in range(8):
-		for cx in range(8):
-			var s := rng.randf_range(-0.07, 0.07)
-			_rect(i, cx * 16, cy * 16, 16, 16, Color(0.36 + s, 0.45 + s, 0.40 + s))
-	_save(i, "rock")
+	var n := 128
+	var img := Image.create(n * 2, n * 2, false, Image.FORMAT_RGBA8)
+	img.fill(Color("2f4046"))
+	for row in range(4):
+		var shift := 0.0 if row % 2 == 0 else 32.0
+		for col in range(2):
+			var s := rng.randf_range(-0.05, 0.05)
+			var base := Color(0.40 + s, 0.52 + s, 0.50 + s)
+			# Vẽ thêm bản lệch -128 để mép trái phải khớp nhau khi lát lặp.
+			for wrap: float in [0.0, -128.0]:
+				var x := col * 64.0 + shift + wrap + 2.0
+				var y := row * 32.0 + 2.0
+				_rect(img, x * 2, y * 2, 60 * 2, 28 * 2, base)
+				_rect(img, x * 2, y * 2, 60 * 2, 4 * 2, base.lightened(0.18))
+				_rect(img, x * 2, (y + 24) * 2, 60 * 2, 4 * 2, base.darkened(0.18))
+	img.resize(n, n, Image.INTERPOLATE_LANCZOS)
+	img.save_png(OUT + "rock.png")

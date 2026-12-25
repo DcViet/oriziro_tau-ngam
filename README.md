@@ -27,6 +27,7 @@ godot --path godot
 | `godot/scripts/dive_view.gd` | Màn lặn: thế giới, cá, súng lao, HUD |
 | `godot/scripts/joystick.gd` | Cần điều khiển ảo |
 | `godot/scripts/art.gd` | Nạp hình theo tên |
+| `godot/scripts/ui_theme.gd` | Giao diện tạm kiểu Nautilus (sắt tối, viền đồng thau) |
 | `godot/art/` | Hình của họa sĩ (thắng hình tạm cùng tên) |
 | `godot/art/tam/` | **Hình tạm** sinh bằng code, chờ họa sĩ thay |
 | `godot/tools/make_placeholders.gd` | Sinh lại hình tạm |
@@ -34,7 +35,7 @@ godot --path godot
 
 ## Thay hình tạm
 
-Họa sĩ chỉ cần bỏ PNG cùng tên vào `godot/art/` (ví dụ `diver.png`, `ca_vang.png`, `shark.png`, `rock.png`, `boat.png`, `bolt.png`, `harpoon.png`, `ca_nho.png`, `ca_nhim.png`, `sua.png`). Không cần sửa code. Sprite sinh vật quay mặt sang **phải**.
+Họa sĩ chỉ cần bỏ PNG cùng tên vào `godot/art/` (ví dụ `diver.png`, `ca_vang.png`, `shark.png`, `rock.png`, `nautilus.png` (tàu trên mặt nước), `bolt.png`, `harpoon.png`, `seaweed.png`, `coral.png`, `bubble.png`, `ca_nho.png`, `ca_nhim.png`, `sua.png`). Không cần sửa code. Sprite sinh vật quay mặt sang **phải**.
 
 ## Lệnh
 

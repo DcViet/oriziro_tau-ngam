@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dgbtpc8d0cup8"
-path="res://.godot/imported/boat.png-19fd108d49d5651d0e5f6ded78c51862.ctex"
+uid="uid://dis6g40ce5diw"
+path="res://.godot/imported/coral.png-207417b935507f6c5b0a6054de0c7143.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/tam/boat.png"
-dest_files=["res://.godot/imported/boat.png-19fd108d49d5651d0e5f6ded78c51862.ctex"]
+source_file="res://art/tam/coral.png"
+dest_files=["res://.godot/imported/coral.png-207417b935507f6c5b0a6054de0c7143.ctex"]
 
 [params]
 

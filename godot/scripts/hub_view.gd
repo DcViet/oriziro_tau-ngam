@@ -22,6 +22,7 @@ var panel_kind := ""
 
 func _ready() -> void:
 	Progress.ensure_loaded()
+	theme = UiTheme.make()
 	selected = 0
 	status = _label(Rect2(0, 14, W, 40), 24, HORIZONTAL_ALIGNMENT_CENTER)
 	_label(Rect2(0, 60, W, 60), 44, HORIZONTAL_ALIGNMENT_CENTER).text = "Nautilus"
@@ -29,7 +30,7 @@ func _ready() -> void:
 	for r in ROOMS:
 		var b := _button(r.text, r.rect, 24, Color(r.color))
 		b.pressed.connect(_open_panel.bind(r.id))
-	go_btn = _button("Xuống biển", Rect2(40, 690, W - 80, 90), 34, Color("e0a100"))
+	go_btn = _button("Xuống biển", Rect2(40, 690, W - 80, 90), 34, UiTheme.BRASS)
 	go_btn.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/dive.tscn"))
 	go_sub = _label(Rect2(0, 790, W, 40), 20, HORIZONTAL_ALIGNMENT_CENTER)
 	_build_overlay()
@@ -43,14 +44,23 @@ func _draw() -> void:
 		return
 	var strips := 48
 	for k in range(strips):
-		draw_rect(Rect2(0, k * 20.0, W, 21.0), Color("27c5e8").lerp(Color("041a33"), float(k) / strips))
-	var hull := StyleBoxFlat.new()
-	hull.bg_color = Color("1d2b3a")
-	hull.set_corner_radius_all(110)
-	hull.border_color = Color("6d7f91")
-	hull.set_border_width_all(8)
-	draw_style_box(hull, Rect2(16, 185, W - 32, 396))
-	draw_rect(Rect2(0, 870, W, 90), Color("0b2a3f"))
+		draw_rect(Rect2(0, k * 20.0, W, 21.0), Color("1fa9cf").lerp(Color("041a33"), float(k) / strips))
+	for k in range(4):
+		var x := 120.0 + k * 130.0
+		draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 60, 0), Vector2(x - 90, 960), Vector2(x - 220, 960)]), Color(1, 1, 1, 0.05))
+	var hull_rect := Rect2(16, 185, W - 32, 396)
+	draw_style_box(UiTheme.box(Color("24313f"), UiTheme.BRASS, 110, 8, 0), hull_rect)
+	for k in range(11):
+		var rx := 130.0 + k * 28.0
+		draw_circle(Vector2(rx, 199), 3.5, UiTheme.BRASS_DARK)
+		draw_circle(Vector2(rx, 567), 3.5, UiTheme.BRASS_DARK)
+	draw_rect(Rect2(0, 880, W, 80), Color("0b2230"))
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	for k in range(9):
+		var tex := Art.tex("seaweed" if r.randf() < 0.6 else "coral")
+		if tex:
+			draw_texture(tex, Vector2(20.0 + k * 58.0, 886.0 - tex.get_height()))
 
 
 func _refresh() -> void:
@@ -77,13 +87,12 @@ func _button(text: String, rect: Rect2, size: int, color: Color) -> Button:
 	b.position = rect.position
 	b.size = rect.size
 	b.add_theme_font_size_override("font_size", size)
-	for st in ["normal", "hover", "pressed", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = color.lightened(0.15) if st == "hover" else (color.darkened(0.2) if st != "normal" else color)
-		sb.set_corner_radius_all(18)
-		sb.set_border_width_all(3)
-		sb.border_color = Color(1, 1, 1, 0.35)
-		b.add_theme_stylebox_override(st, sb)
+	if color != UiTheme.BRASS:
+		for st in ["normal", "hover", "pressed"]:
+			var bg := color.lightened(0.15) if st == "hover" else (color.darkened(0.2) if st == "pressed" else color)
+			b.add_theme_stylebox_override(st, UiTheme.box(bg, UiTheme.BRASS, 18, 4, 8))
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(c, UiTheme.PAPER)
 	add_child(b)
 	return b
 
