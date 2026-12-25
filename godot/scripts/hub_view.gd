@@ -1,5 +1,5 @@
 extends Control
-## Hub chung: mặt cắt tàu Nautilus. Từ đây chọn chương, nâng cấp, xem bộ sưu tập, rồi xuống biển.
+## Hub chung: mặt cắt tàu Nautilus. Từ đây chọn điểm lặn, nâng cấp, xem bộ sưu tầm, rồi xuống biển.
 ## Hình nền là hình tạm vẽ bằng khối màu; họa sĩ thay bằng res://art/hub_nautilus.png (540x960).
 
 const W := 540.0
@@ -10,23 +10,20 @@ const ROOMS := [
 	{"id": "nemo", "text": "Phòng\nthuyền trưởng", "color": "8f3f4a", "rect": Rect2(275, 395, 215, 170)},
 ]
 
-var selected := 0
 var status: Label
 var go_btn: Button
 var go_sub: Label
 var overlay: Control
 var panel_title: Label
 var panel_body: VBoxContainer
-var panel_kind := ""
 
 
 func _ready() -> void:
 	Progress.ensure_loaded()
 	theme = UiTheme.make()
-	selected = 0
 	status = _label(Rect2(0, 14, W, 40), 24, HORIZONTAL_ALIGNMENT_CENTER)
 	_label(Rect2(0, 60, W, 60), 44, HORIZONTAL_ALIGNMENT_CENTER).text = "Nautilus"
-	_label(Rect2(30, 118, W - 60, 60), 17, HORIZONTAL_ALIGNMENT_CENTER).text = "\"Biển là tất cả. Biển là cõi sống siêu nhiên.\" (thuyền trưởng Nemo)"
+	_label(Rect2(30, 122, W - 60, 60), 17, HORIZONTAL_ALIGNMENT_CENTER).text = "Lặn, bắt sinh vật biển, bán lấy vàng, mở vùng biển mới."
 	for r in ROOMS:
 		var b := _button(r.text, r.rect, 24, Color(r.color))
 		b.pressed.connect(_open_panel.bind(r.id))
@@ -48,8 +45,7 @@ func _draw() -> void:
 	for k in range(4):
 		var x := 120.0 + k * 130.0
 		draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 60, 0), Vector2(x - 90, 960), Vector2(x - 220, 960)]), Color(1, 1, 1, 0.05))
-	var hull_rect := Rect2(16, 185, W - 32, 396)
-	draw_style_box(UiTheme.box(Color("24313f"), UiTheme.BRASS, 110, 8, 0), hull_rect)
+	draw_style_box(UiTheme.box(Color("24313f"), UiTheme.BRASS, 110, 8, 0), Rect2(16, 185, W - 32, 396))
 	for k in range(11):
 		var rx := 130.0 + k * 28.0
 		draw_circle(Vector2(rx, 199), 3.5, UiTheme.BRASS_DARK)
@@ -64,9 +60,8 @@ func _draw() -> void:
 
 
 func _refresh() -> void:
-	status.text = "Cá %d     Ốc vít %d     Sâu nhất %d m" % [Progress.fish, Progress.scrap, Progress.best_depth]
-	var c: Dictionary = Chapters.LIST[selected]
-	go_sub.text = "Chương %d: %s" % [selected + 1, c.name]
+	status.text = "Vàng %d        Sâu nhất %d m" % [Progress.coins, Progress.best_depth]
+	go_sub.text = "Điểm lặn: %s" % Sites.LIST[Progress.current_site].name
 
 
 func _label(rect: Rect2, size: int, align: HorizontalAlignment) -> Label:
@@ -89,8 +84,8 @@ func _button(text: String, rect: Rect2, size: int, color: Color) -> Button:
 	b.add_theme_font_size_override("font_size", size)
 	if color != UiTheme.BRASS:
 		for st in ["normal", "hover", "pressed"]:
-			var bg := color.lightened(0.15) if st == "hover" else (color.darkened(0.2) if st == "pressed" else color)
-			b.add_theme_stylebox_override(st, UiTheme.box(bg, UiTheme.BRASS, 18, 4, 8))
+			var bgc := color.lightened(0.15) if st == "hover" else (color.darkened(0.2) if st == "pressed" else color)
+			b.add_theme_stylebox_override(st, UiTheme.box(bgc, UiTheme.BRASS, 18, 4, 8))
 		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			b.add_theme_color_override(c, UiTheme.PAPER)
 	add_child(b)
@@ -109,23 +104,19 @@ func _build_overlay() -> void:
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(dim)
 	var panel := PanelContainer.new()
-	panel.position = Vector2(30, 100)
-	panel.size = Vector2(W - 60, 760)
+	panel.position = Vector2(30, 80)
+	panel.size = Vector2(W - 60, 800)
 	overlay.add_child(panel)
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 16)
-	panel.add_child(margin)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 12)
-	margin.add_child(col)
+	panel.add_child(col)
 	panel_title = Label.new()
 	panel_title.add_theme_font_size_override("font_size", 32)
 	panel_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(panel_title)
 	panel_body = VBoxContainer.new()
 	panel_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	panel_body.add_theme_constant_override("separation", 10)
+	panel_body.add_theme_constant_override("separation", 8)
 	col.add_child(panel_body)
 	var close := Button.new()
 	close.text = "Đóng"
@@ -137,60 +128,73 @@ func _build_overlay() -> void:
 	col.add_child(close)
 
 
+func _row_button(text: String, enabled: bool, on_press: Callable) -> void:
+	var b := Button.new()
+	b.text = text
+	b.disabled = not enabled
+	b.custom_minimum_size = Vector2(0, 52)
+	b.add_theme_font_size_override("font_size", 21)
+	if enabled:
+		b.pressed.connect(on_press)
+	panel_body.add_child(b)
+
+
 func _open_panel(kind: String) -> void:
-	panel_kind = kind
 	overlay.visible = true
 	for ch in panel_body.get_children():
 		ch.queue_free()
 	match kind:
 		"map":
 			panel_title.text = "Bản đồ biển"
-			for i in range(Chapters.LIST.size()):
-				var c: Dictionary = Chapters.LIST[i]
-				var b := Button.new()
-				b.text = "%d. %s%s" % [i + 1, c.name, "" if c.playable else "  (sắp có)"]
-				b.disabled = not c.playable
-				b.custom_minimum_size = Vector2(0, 52)
-				b.add_theme_font_size_override("font_size", 22)
-				if i == selected:
-					b.text = "▶ " + b.text
-				b.pressed.connect(func() -> void:
-					selected = i
-					overlay.visible = false
-					_refresh())
-				panel_body.add_child(b)
+			panel_body.add_child(_text("Vàng: %d" % Progress.coins, 22))
+			for i in range(Sites.LIST.size()):
+				var s: Dictionary = Sites.LIST[i]
+				if not Sites.playable(i):
+					_row_button("%s  (sắp có)" % s.name, false, Callable())
+				elif Progress.site_open(i):
+					var mark := "▶ " if i == Progress.current_site else ""
+					_row_button("%s%s  (sâu %d m)" % [mark, s.name, int(s.depth)], true, func() -> void:
+						Progress.current_site = i
+						Progress.save_game()
+						overlay.visible = false
+						_refresh())
+				else:
+					_row_button("Mở %s: %d vàng" % [s.name, int(s.cost)], Progress.coins >= int(s.cost), func() -> void:
+						Progress.buy_site(i)
+						_open_panel("map"))
 		"shop":
 			panel_title.text = "Xưởng máy"
-			panel_body.add_child(_text("Ốc vít: %d" % Progress.scrap, 24))
+			panel_body.add_child(_text("Vàng: %d" % Progress.coins, 22))
 			for key in Progress.UPGRADES:
 				var u: Dictionary = Progress.UPGRADES[key]
-				panel_body.add_child(_text("%s  (cấp %d/%d)\n%s" % [u.name, Progress.level(key), Progress.MAX_LEVEL, u.desc], 22))
+				panel_body.add_child(_text("%s  (cấp %d/%d): %s" % [u.name, Progress.level(key), Progress.MAX_LEVEL, u.desc], 19))
 				var cost := Progress.cost(key)
-				var b := Button.new()
-				b.custom_minimum_size = Vector2(0, 52)
-				b.add_theme_font_size_override("font_size", 22)
 				if cost < 0:
-					b.text = "Tối đa"
-					b.disabled = true
+					_row_button("Tối đa", false, Callable())
 				else:
-					b.text = "Nâng cấp: %d ốc vít" % cost
-					b.disabled = Progress.scrap < cost
-					b.pressed.connect(func() -> void:
+					_row_button("Nâng cấp: %d vàng" % cost, Progress.coins >= cost, func() -> void:
 						Progress.buy(key)
 						_open_panel("shop"))
-				panel_body.add_child(b)
 		"lib":
+			var s: Dictionary = Sites.LIST[Progress.current_site]
 			panel_title.text = "Thư viện của Conseil"
-			panel_body.add_child(_text("Các loài đã bắt mang lên tàu an toàn:", 20))
-			for type in DiveSim.FISH_TYPES:
-				var n := int(Progress.species.get(type, 0))
-				var name: String = DiveSim.FISH_TYPES[type].label if n > 0 else "???"
-				panel_body.add_child(_text("%s: %d" % [name, n], 24))
+			var found := 0
+			for sp in s.species:
+				if Progress.collection.has(sp.id):
+					found += 1
+			panel_body.add_child(_text("%s: đã gặp %d/%d loài" % [s.name, found, s.species.size()], 21))
+			for sp in s.species:
+				var e: Dictionary = Progress.collection.get(sp.id, {})
+				if e.is_empty():
+					panel_body.add_child(_text("???  (từ %d m)" % int(sp.min_m), 22))
+				else:
+					panel_body.add_child(_text("%s\n   %d con, kỷ lục %.1f kg" % [sp.label, int(e.n), float(e.best)], 22))
 		"nemo":
-			var c: Dictionary = Chapters.LIST[selected]
+			var s: Dictionary = Sites.LIST[Progress.current_site]
 			panel_title.text = "Thuyền trưởng Nemo"
-			panel_body.add_child(_text("Chương %d: %s" % [selected + 1, c.name], 26))
-			panel_body.add_child(_text(c.brief, 22))
+			panel_body.add_child(_text(str(s.name), 26))
+			panel_body.add_child(_text(str(s.brief), 22))
+			panel_body.add_child(_text("Bắn lao trúng rồi GIỮ nút để kéo về. Khi con vật vùng vẫy thì THẢ ra, kẻo đứt dây. Mang túi về tàu để bán; kiệt sức giữa chừng thì mất nửa túi.", 19))
 
 
 func _text(s: String, size: int) -> Label:

@@ -14,37 +14,47 @@ func _init() -> void:
 	Progress.path = "user://test_tau_ngam.json"
 	DirAccess.remove_absolute(Progress.path)
 	Progress.load_game()
-	_check(Progress.scrap == 0 and Progress.level("o2") == 0, "bắt đầu từ 0")
-	_check(not Progress.buy("o2"), "không đủ ốc vít thì không mua được")
+	_check(Progress.coins == 0 and Progress.level("o2") == 0, "bắt đầu từ 0")
+	_check(Progress.site_open(0) and not Progress.site_open(1), "chỉ điểm lặn đầu mở sẵn")
+	_check(not Progress.buy("o2") and not Progress.buy_site(1), "không đủ vàng thì không mua được")
 
-	var s := DiveSim.new(Progress.o2_max())
-	s.catch_fish("shark")
-	s.catch_fish("ca_vang")
+	var site: Dictionary = Sites.LIST[0]
+	var s := DiveSim.new(site)
+	var c1 := s.add_catch(site.species[0], 0.2)
+	var c2 := s.add_catch(site.species[0], 0.9)
 	s.max_depth_m = 100.0
 	s.state = DiveSim.State.SURFACED
-	Progress.bank(s)
-	_check(Progress.fish == 2 and Progress.scrap == 6, "bank cộng cá và ốc vít")
-	_check(Progress.best_depth == 100, "ghi sâu nhất")
-	_check(int(Progress.species.get("shark", 0)) == 1, "ghi loài đã bắt")
+	var res := Progress.bank(s)
+	_check(res.coins == int(c1.value) + int(c2.value) and Progress.coins == res.coins, "bán cả túi lấy vàng")
+	_check(res.count == 2 and Progress.best_depth == 100, "đếm số con, ghi sâu nhất")
+	var e: Dictionary = Progress.collection[site.species[0].id]
+	_check(int(e.n) == 2 and is_equal_approx(float(e.best), float(c2.kg)), "sưu tầm ghi số con và kỷ lục")
+	_check(res.records.size() == 2, "hai lần phá kỷ lục liên tiếp")
 
-	_check(Progress.buy("o2"), "mua bình O2 cấp 1 (giá 5)")
-	_check(Progress.scrap == 1 and Progress.level("o2") == 1, "trừ ốc vít, tăng cấp")
-	_check(is_equal_approx(Progress.o2_max(), 120.0), "O2 tối đa tăng 20")
+	Progress.coins = 1000
+	_check(Progress.buy("bag") and Progress.coins == 940 and Progress.bag_cap() == 8, "mua túi đựng")
+	_check(Progress.buy_site(1) and Progress.coins == 540 and Progress.site_open(1), "mở Vanikoro")
+	_check(not Progress.buy_site(1), "không mua lại điểm đã mở")
+	_check(not Progress.buy_site(3), "điểm sắp có thì chưa mua được")
 
+	Progress.current_site = 1
+	Progress.save_game()
 	Progress.load_game()
-	_check(Progress.level("o2") == 1 and Progress.scrap == 1, "lưu rồi nạp lại khớp")
+	_check(Progress.coins == 540 and Progress.level("bag") == 1 and Progress.site_open(1) and Progress.current_site == 1, "lưu rồi nạp lại khớp")
+	_check(Progress.collection.has(site.species[0].id), "sưu tầm còn sau khi nạp lại")
 
-	var d := DiveSim.new(Progress.o2_max())
-	d.catch_fish("shark")
-	d.catch_fish("shark")
+	var d := DiveSim.new(site)
+	d.add_catch(site.species[1], 0.5)
+	d.add_catch(site.species[1], 0.5)
 	d.state = DiveSim.State.DEAD
-	Progress.bank(d)
-	_check(Progress.scrap == 1 + 5 and Progress.fish == 3, "chết chỉ giữ một nửa")
+	var before := Progress.coins
+	var res2 := Progress.bank(d)
+	_check(res2.count == 1 and Progress.coins == before + int(d.bag[0].value), "kiệt sức chỉ bán được nửa túi")
 
 	for k in range(10):
-		Progress.scrap = 999
-		Progress.buy("gun")
-	_check(Progress.level("gun") == Progress.MAX_LEVEL and Progress.cost("gun") == -1, "cấp tối đa")
+		Progress.coins = 9999
+		Progress.buy("line")
+	_check(Progress.level("line") == Progress.MAX_LEVEL and Progress.cost("line") == -1, "cấp tối đa")
 
 	DirAccess.remove_absolute(Progress.path)
 	if _fails == 0:

@@ -1,49 +1,42 @@
 class_name DiveSim
 extends RefCounted
-## Luật một lượt lặn: O2, máu, cá bắt được, kết thúc. Không đụng tới node nên test được.
+## Luật một lượt lặn: O2, máu, túi đựng, kết thúc. Không đụng tới node nên test được.
 
 enum State { DIVING, SURFACED, DEAD }
 
-const MAX_DEPTH_M := 250.0
 const PX_PER_M := 32.0
 const O2_MAX := 100.0
 const HP_MAX := 100.0
-const O2_DRAIN := 1.6  # mỗi giây ở mặt nước sâu 0
+const O2_DRAIN := 1.6  # mỗi giây
 const O2_DEPTH_EXTRA := 0.006  # thêm mỗi mét sâu, mỗi giây
 const O2_REFILL := 40.0  # mỗi giây khi ở gần mặt nước
 const SUFFOCATE_DPS := 12.0  # máu mất mỗi giây khi hết O2
 const SURFACE_M := 1.5  # trên mức này là ở mặt nước
 const MIN_DIVE_M := 8.0  # phải xuống ít nhất mức này thì lên mặt mới tính là kết thúc lượt
+const STAR_MULT := [1.0, 1.5, 2.5]
 
-## min_m: độ sâu xuất hiện đầu tiên (cũng là mốc trên thước đo), count: số con rải ra.
-const FISH_TYPES := {
-	"ca_nho": {"label": "Cá nhỏ", "min_m": 15.0, "count": 28, "hp": 1, "speed": 50.0, "dmg": 0.0, "scrap": 0, "chase": false},
-	"ca_vang": {"label": "Cá vàng", "min_m": 70.0, "count": 18, "hp": 1, "speed": 70.0, "dmg": 0.0, "scrap": 1, "chase": false},
-	"ca_nhim": {"label": "Cá nhím", "min_m": 130.0, "count": 12, "hp": 2, "speed": 40.0, "dmg": 8.0, "scrap": 1, "chase": false},
-	"sua": {"label": "Sứa", "min_m": 190.0, "count": 10, "hp": 2, "speed": 25.0, "dmg": 12.0, "scrap": 2, "chase": false},
-	"shark": {"label": "Cá mập", "min_m": 230.0, "count": 2, "hp": 6, "speed": 110.0, "dmg": 25.0, "scrap": 5, "chase": true},
-}
-
+var site: Dictionary
 var state: State = State.DIVING
 var o2_max := O2_MAX
 var o2 := O2_MAX
-var caught := {}  # loài -> số con
 var hp := HP_MAX
-var fish := 0
-var scrap := 0
 var max_depth_m := 0.0
 var depth_m := 0.0
+var bag: Array[Dictionary] = []  # {id, label, kg, stars, value}
+var bag_cap := 6
 
 
-func _init(o2_cap: float = O2_MAX) -> void:
+func _init(p_site: Dictionary = Sites.LIST[0], o2_cap: float = O2_MAX, p_bag_cap: int = 6) -> void:
+	site = p_site
 	o2_max = o2_cap
 	o2 = o2_cap
+	bag_cap = p_bag_cap
 
 
 func update(dt: float, new_depth_m: float) -> void:
 	if state != State.DIVING:
 		return
-	depth_m = clampf(new_depth_m, 0.0, MAX_DEPTH_M)
+	depth_m = clampf(new_depth_m, 0.0, float(site.depth))
 	max_depth_m = maxf(max_depth_m, depth_m)
 	if depth_m <= SURFACE_M:
 		o2 = minf(o2_max, o2 + O2_REFILL * dt)
@@ -66,16 +59,33 @@ func hit(dmg: float) -> void:
 		state = State.DEAD
 
 
-func catch_fish(type: String) -> void:
-	fish += 1
-	caught[type] = int(caught.get(type, 0)) + 1
-	scrap += int(FISH_TYPES[type]["scrap"])
+func bag_full() -> bool:
+	return bag.size() >= bag_cap
 
 
-## Lên mặt nước thì giữ hết; chết thì mất một nửa.
-func banked_fish() -> int:
-	return fish if state == State.SURFACED else fish / 2
+## roll trong [0, 1]: càng cao con vật càng nặng. Trên 0,5 là 2 sao, trên 0,85 là 3 sao.
+static func make_catch(sp: Dictionary, roll: float) -> Dictionary:
+	var kg := snappedf(lerpf(float(sp.kg[0]), float(sp.kg[1]), clampf(roll, 0.0, 1.0)), 0.1)
+	var stars := 3 if roll > 0.85 else (2 if roll > 0.5 else 1)
+	var value := maxi(1, roundi(kg * float(sp.price) * float(STAR_MULT[stars - 1])))
+	return {"id": sp.id, "label": sp.label, "kg": kg, "stars": stars, "value": value}
 
 
-func banked_scrap() -> int:
-	return scrap if state == State.SURFACED else scrap / 2
+func add_catch(sp: Dictionary, roll: float) -> Dictionary:
+	var c := make_catch(sp, roll)
+	bag.append(c)
+	return c
+
+
+## Lên tàu thì giữ cả túi; kiệt sức thì chỉ còn nửa đầu túi.
+func kept() -> Array[Dictionary]:
+	if state == State.SURFACED:
+		return bag
+	return bag.slice(0, bag.size() / 2)
+
+
+func bag_value() -> int:
+	var v := 0
+	for c in bag:
+		v += int(c.value)
+	return v
